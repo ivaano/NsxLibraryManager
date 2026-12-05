@@ -34,6 +34,14 @@ public class RenamerService(
     private BundleRenamerSettings _bundleRenamerSettings = null!;
     private CollectionRenamerSettings _collectionRenamerSettings = null!;
     
+    // Path.GetInvalidFileNameChars() only returns '\0' and '/' on Linux/macOS, so the
+    // characters Windows rejects are listed explicitly to keep renamed files usable
+    // from Windows (e.g. a library on an SMB share) when running in Docker.
+    private static readonly char[] WindowsInvalidFileNameChars =
+    [
+        '<', '>', ':', '"', '/', '\\', '|', '?', '*',
+        ..Enumerable.Range(0, 32).Select(c => (char)c)
+    ];
 
     private static char[] GetInvalidAdditionalChars() =>
     [
@@ -324,6 +332,7 @@ public class RenamerService(
     {
         var invalidChars = Path.GetInvalidFileNameChars()
             .Union(Path.GetInvalidPathChars())
+            .Union(WindowsInvalidFileNameChars)
             .Union(GetInvalidAdditionalChars()).ToArray();
 
         return invalidChars.Aggregate(input, (current, c) => current.Replace(c.ToString(), ""));
